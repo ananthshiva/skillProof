@@ -99,9 +99,6 @@ section.block .sub{color:var(--mute);margin:0 0 18px;max-width:70ch}
 @media print{.top,.foot,.actions{display:none}.rhead{background:none;color:#000}.fig{background:none}}
 
 /* views, portfolio sections */
-.switch{display:inline-flex;border:1px solid #444;border-radius:8px;overflow:hidden}
-.switch button{height:40px;padding:0 14px;border:0;background:transparent;color:#9a9ea6;cursor:pointer}
-.switch button[aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:500}
 .who .actions{flex-wrap:wrap}
 .tagline{margin:4px 0 2px;font-size:17px;color:#c9ccd1;max-width:70ch}
 .secnav{position:sticky;top:64px;z-index:4;background:var(--bg);border-bottom:1px solid var(--line)}

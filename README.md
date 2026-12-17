@@ -2,11 +2,10 @@
 
 Type a GitHub username, get a shareable report: the skills the person's own code shows, each linked to the exact lines and the commit behind it, how much of each project they wrote, integrity flags worth asking about, a security review, and interview questions.
 
-Two kinds of page, each with two views:
+Two kinds of page: `/u/<login>` for a whole GitHub user, and `/p/<owner>/<repo>` for one project (reused from the user's report when it already exists). One page serves both candidates and hirers:
 
-- `/u/<login>`: a whole GitHub user. `/p/<owner>/<repo>`: one project (reused from the user's report when it already exists).
-- **Candidate view** (default): per project, technologies actually used, architecture and design decisions, complexity and engineering challenges, features shipped, project documentation, and interview-ready explanations (pitch, deep dive, practice Q&A).
-- **Hirer view** (`?view=hirer`): skills verified against the person's commits vs only listed, authorship share, decisions and claimed complexity to probe, README claims the code doesn't back up, integrity flags, the security review, and questions to ask with what a strong answer covers.
+- **Per project**: technologies actually used (proven in code vs only listed), architecture and design decisions, complexity and engineering challenges, features shipped, project documentation, and interview prep (a 30-second pitch, a deep dive, likely questions with what a strong answer covers).
+- **Verification**: authorship share, README claims the code doesn't back up, integrity flags, the security review, and questions only the author could answer well.
 
 Every file, line, commit and release the AI cites is checked before it is published; links that don't resolve are removed and features with no evidence are dropped.
 
