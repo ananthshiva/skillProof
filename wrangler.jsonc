@@ -1,0 +1,34 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "skillproof",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "workflows": [
+    { "name": "skillproof-analyze", "binding": "ANALYZE", "class_name": "AnalyzeWorkflow" }
+  ],
+  "kv_namespaces": [
+    // Run `npx wrangler kv namespace create REPORTS` and paste the id here.
+    { "binding": "REPORTS", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }
+  ],
+  "vars": {
+    // "gemini", "claude" or "none" (rules only, no AI).
+    "AI_PROVIDER": "gemini",
+    "GEMINI_MODEL": "gemini-flash-latest",
+    "CLAUDE_MODEL": "claude-opus-5-5",
+    // How many of a user's own repos get the deep (AI) read per report.
+    "MAX_REPOS": "6",
+    // A cached report is reused for this many hours before a refresh is allowed.
+    "CACHE_HOURS": "24"
+  }
+  // Secrets are NOT set here. Set them with:
+  //   npx wrangler secret put GITHUB_TOKEN
+  //   npx wrangler secret put GEMINI_API_KEY
+  //   npx wrangler secret put ANTHROPIC_API_KEY   (later)
+}

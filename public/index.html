@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkillProof</title>
+<meta name="description" content="Skills proven from GitHub code: every skill links to the lines that show it, with authorship, integrity flags and interview questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">SkillProof</a>
+  <form id="search" class="search" autocomplete="off">
+    <label for="q" class="sr">GitHub username</label>
+    <input id="q" name="q" placeholder="GitHub username" spellcheck="false" autocapitalize="off">
+    <button type="submit">Check</button>
+  </form>
+</header>
+
+<main id="app">
+  <section id="home" class="home">
+    <div class="wrap">
+      <h1>Skills you can click through to the code.</h1>
+      <p class="lead">Type a GitHub username. SkillProof reads the person's own repositories, names the skills the code really shows and links each one to the exact lines and commits behind it. It also shows how much of each project they wrote, and what an interviewer should ask about.</p>
+      <form id="search2" class="big-search" autocomplete="off">
+        <label for="q2" class="sr">GitHub username</label>
+        <span class="prefix">github.com/</span>
+        <input id="q2" placeholder="username" spellcheck="false" autocapitalize="off">
+        <button type="submit">Build report</button>
+      </form>
+      <ol class="how">
+        <li><b>Read</b> public repos, languages, dependency files and commit history.</li>
+        <li><b>Review</b> key files with AI, then check every claim against real lines the user committed.</li>
+        <li><b>Flag</b> bulk-copied code, odd commit history and security problems as questions to ask.</li>
+      </ol>
+    </div>
+  </section>
+  <section id="report" hidden></section>
+</main>
+
+<footer class="foot"><div class="wrap">Reports use public GitHub data only. Flags are prompts for a conversation, not verdicts.</div></footer>
+<script src="/app.js"></script>
+</body>
+</html>
