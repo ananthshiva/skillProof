@@ -63,24 +63,27 @@ export class AnalyzeWorkflow extends WorkflowEntrypoint<Env, Params> {
     }
 
     const reviews: (AiRepoReview | null)[] = [];
+    const aiErrors: (string | null)[] = [];
     for (const f of facts) {
-      const r = await step.do(`ai ${f.repo.name}`, { ...RETRY, retries: { ...RETRY.retries, limit: 3, delay: "40 seconds" } }, async () => {
-        if (!f.samples.length) return null;
+      const r = await step.do(`ai ${f.repo.name}`, { ...RETRY, retries: { ...RETRY.retries, limit: 3, delay: "40 seconds" } }, async (): Promise<{ review: AiRepoReview | null; error: string | null }> => {
+        if (!f.samples.length) return { review: null, error: "No source files small enough to review were found." };
         const readme = f.samples.find((s) => s.path === "README")?.text ?? null;
         const files = f.samples.filter((s) => s.path !== "README");
         try {
-          return await reviewRepo(this.env, buildPrompt(f.repo.fullName, readme, files, { tree: f.treePaths, commits: f.commitLog, releases: f.releases }));
+          const review = await reviewRepo(this.env, buildPrompt(f.repo.fullName, readme, files, { tree: f.treePaths, commits: f.commitLog, releases: f.releases }));
+          return { review, error: review ? null : `AI is not configured (AI_PROVIDER=${this.env.AI_PROVIDER || "gemini"}, key ${this.env.GEMINI_API_KEY || this.env.ANTHROPIC_API_KEY ? "set" : "missing"}).` };
         } catch (e) {
           if (e instanceof AiRateLimit) throw e; // retry with backoff
           console.error("AI review failed", f.repo.fullName, String(e));
-          return null;
+          return { review: null, error: String(e instanceof Error ? e.message : e).slice(0, 300) };
         }
-      }).catch(() => null); // out of retries (e.g. daily free quota used up): fall back to rules
-      reviews.push(r);
+      }).catch((e) => ({ review: null, error: `AI provider kept refusing after retries, usually the free-tier rate limit or daily quota: ${String(e instanceof Error ? e.message : e).slice(0, 200)}` }));
+      reviews.push(r.review);
+      aiErrors.push(r.error);
     }
 
     await step.do("save", RETRY, async () => {
-      const report = assemble(this.env, login, profile, facts, reviews, onlyRepo);
+      const report = assemble(this.env, login, profile, facts, reviews, onlyRepo, aiErrors);
       await this.env.REPORTS.put(reportKey(login, onlyRepo), JSON.stringify(report));
       return true;
     });
@@ -361,7 +364,7 @@ function integrityFlags(f: RepoFacts, commits: GhCommit[]): Flag[] {
 const LEVEL_SCORE: Record<Level, number> = { basic: 30, intermediate: 55, advanced: 80 };
 const LEVELS: Level[] = ["basic", "intermediate", "advanced"];
 
-function assemble(env: Env, login: string, profile: Awaited<ReturnType<typeof collectProfile>>, facts: RepoFacts[], reviews: (AiRepoReview | null)[], onlyRepo?: string): Report {
+function assemble(env: Env, login: string, profile: Awaited<ReturnType<typeof collectProfile>>, facts: RepoFacts[], reviews: (AiRepoReview | null)[], onlyRepo?: string, aiErrors: (string | null)[] = []): Report {
   const skills = new Map<string, SkillEntry & { aiConfirmed: boolean }>();
   const perRepo = new Map<string, Map<string, Portfolio["technologies"][number]>>();
   const touch = (name: string, category: string, level: Level, f: RepoFacts, ev: Evidence | null, ai: boolean) => {
@@ -449,6 +452,7 @@ function assemble(env: Env, login: string, profile: Awaited<ReturnType<typeof co
       questions: review?.questions ?? [],
       unbackedClaims: review?.unbacked_claims ?? [],
       aiDropped: dropped,
+      aiError: aiErrors[i] ?? null,
       portfolio: null,
     });
   });
@@ -478,7 +482,11 @@ function assemble(env: Env, login: string, profile: Awaited<ReturnType<typeof co
     "Integrity flags are questions to ask, not proof of copying.",
     "Every AI-named skill links to lines in a file the user committed to; claims that did not check out were removed.",
   ];
-  if (!reviews.some(Boolean)) notes.push("The AI review did not run for this report (no key set or quota used up), so skills come from dependency files and languages only.");
+  facts.forEach((f, i) => {
+    if (aiErrors[i]) notes.push(`AI review of ${f.repo.name} did not run: ${aiErrors[i]}`);
+  });
+  if (facts.some((f) => f.userCommitShare === 0))
+    notes.push("Some projects have no commits linked to this GitHub account, so no skill there can be credited to the user. Check that the commit email is added to the GitHub account.");
 
   return {
     version: 1,

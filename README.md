@@ -107,3 +107,10 @@ npm run dev                       # open http://localhost:8787/u/demo-dev
 - No copy detection against other repos yet (GitHub code search is planned).
 - Semgrep isn't run (it can't run on Workers); the AI review, secret patterns and OSV cover v1.
 - Anyone can trigger a report for any username. Cached reports limit repeat cost; add Cloudflare rate limiting rules if it gets abused.
+
+## Troubleshooting
+
+- Open `/api/health` on your deployment. It checks the GitHub token and makes one tiny AI call, and shows the exact error if either fails (keys are never shown).
+- If a report says the AI review didn't run, the reason is shown on the page. Use **Try again** to rebuild it straight away.
+- Live logs: `npx wrangler tail`.
+- A project shows 0% authorship when its commits use an email that isn't added to the GitHub account (GitHub → Settings → Emails). Skills there can't be credited to the user.

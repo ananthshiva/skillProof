@@ -148,6 +148,7 @@
     <div class="wrap notes">${r.notes.map((n) => `<p>${esc(n)}</p>`).join("")}</div>`;
 
     $("#copy").addEventListener("click", () => copy(location.origin + location.pathname, "Link copied."));
+    $("#retry-ai")?.addEventListener("click", () => start(r.kind === "project" ? r.project : r.login));
     $("#report").querySelectorAll("[data-copy]").forEach((b) =>
       b.addEventListener("click", () => copy(b.closest("[data-copy-root]").querySelector("[data-copy-text]").innerText, "Copied.")),
     );
@@ -155,7 +156,8 @@
   }
 
   function userBody(r, verified) {
-    return `
+    const failed = r.repos.filter((p) => p.aiError).map((p) => p.repo.name);
+    return `${failed.length || r.notes.some((n) => /AI review did not run/.test(n)) ? `<div class="wrap"><p class="aierr"><b>The AI review didn't run${failed.length ? ` for ${failed.map(esc).join(", ")}` : ""}.</b> The reason is in the notes at the bottom. <button class="btn small-btn" id="retry-ai">Try again</button></p></div>` : ""}
     <section class="block"><div class="wrap">
       <h2>${verified ? `${verified} skills demonstrated in code the developer committed` : "Skills found in the code"}</h2>
       <p class="sub">Open a skill to see the exact lines and the commit behind it. The bar is a depth score from how the code uses it, how many projects use it and how recently.</p>
@@ -209,6 +211,7 @@
     const none = (what) => `<p class="small">${esc(what)}</p>`;
     const link = (url, where) => (url ? ` <a class="code" href="${safeUrl(url)}"><code>${esc(where)}</code></a>` : ` <span class="tag">no code found</span>`);
     return `
+    ${p.aiError ? `<div class="wrap"><p class="aierr"><b>The AI review didn't run for this project,</b> so only the rule checks are shown. Reason: ${esc(p.aiError)} <button class="btn small-btn" id="retry-ai">Try again</button></p></div>` : r.notes.some((n) => /AI review.*did(n.t| not) run/.test(n)) ? `<div class="wrap"><p class="aierr"><b>The AI review didn't run for this report.</b> <button class="btn small-btn" id="retry-ai">Try again</button></p></div>` : ""}
     <nav class="secnav"><div class="wrap scroll">${SECTIONS.map(([id, l]) => `<a href="#${id}">${esc(l)}</a>`).join("")}</div></nav>
 
     <section class="block" id="tech"><div class="wrap">

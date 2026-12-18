@@ -2,6 +2,7 @@
 import type { Env, Report } from "./types";
 export { AnalyzeWorkflow } from "./workflow";
 import { reportKey } from "./workflow";
+import { pingAi } from "./ai";
 
 const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
 const REPO = /^[A-Za-z0-9._-]{1,100}$/;
@@ -17,6 +18,14 @@ interface Job { id: string; startedAt: string }
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname === "/api/health") {
+      const gh = env.GITHUB_TOKEN
+        ? await fetch(`${env.GITHUB_API_URL || "https://api.github.com"}/rate_limit`, {
+            headers: { "User-Agent": "skillproof", Authorization: `Bearer ${env.GITHUB_TOKEN}` },
+          }).then(async (r) => (r.ok ? `ok (${((await r.json()) as { rate: { remaining: number } }).rate.remaining} requests left this hour)` : `GitHub ${r.status}`))
+        : "GITHUB_TOKEN secret is not set";
+      return json({ github: gh, ai: await pingAi(env), provider: env.AI_PROVIDER || "gemini", model: (env.AI_PROVIDER || "gemini") === "claude" ? env.CLAUDE_MODEL || "claude-opus-5-5" : env.GEMINI_MODEL || "gemini-flash-latest" });
+    }
     // /api/<action>/<login>            whole-user portfolio
     // /api/<action>/<owner>/<repo>     single-project page
     const m = url.pathname.match(/^\/api\/(report|analyze|status)\/([^/]+)(?:\/([^/]+))?\/?$/);
@@ -52,7 +61,9 @@ export default {
       // Reuse a fresh report instead of spending GitHub and AI quota again.
       const cacheHours = Number(env.CACHE_HOURS || 24);
       const existing = await env.REPORTS.get<Report>(key, "json");
-      if (existing && Date.now() - Date.parse(existing.generatedAt) < cacheHours * 3600e3) {
+      // A report whose AI review failed may be rebuilt at once instead of waiting out the cache.
+      const aiFailed = existing && (existing.repos.some((r) => r.aiError) || existing.notes.some((n) => /AI review.*did not run/.test(n)));
+      if (existing && !aiFailed && Date.now() - Date.parse(existing.generatedAt) < cacheHours * 3600e3) {
         return json({ state: "complete", generatedAt: existing.generatedAt, cached: true });
       }
 
@@ -118,6 +129,7 @@ function projectFromUser(r: Report, repo: string): Report | null {
     vulnerabilities: r.vulnerabilities.filter((v) => v.repo === name),
     otherRepos: [],
     mergedPrs: [],
+    notes: r.notes.filter((n) => !n.startsWith("AI review of ") || n.startsWith(`AI review of ${name} `)),
     totals: { ...r.totals, reposAnalyzed: 1 },
   };
 }

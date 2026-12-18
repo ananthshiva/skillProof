@@ -138,3 +138,4 @@ th{font-weight:500;color:var(--mute);font-size:14px}
 .repo.hirer .sev{display:inline-block;margin-right:4px}
 .langs.big{height:10px}
 @media(max-width:600px){.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{border:0;padding:3px 0}.secnav{top:64px}}
+.aierr{margin:20px 0 0;padding:14px 16px;border:1px solid var(--acc);border-radius:10px;background:var(--card)}

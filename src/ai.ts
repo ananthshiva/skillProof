@@ -149,14 +149,63 @@ async function gemini(env: Env, prompt: string): Promise<unknown> {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM + "\n\nJSON schema:\n" + JSON.stringify(REVIEW_SCHEMA) }] },
       contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+      // The portfolio answer is long and thinking tokens count against this limit too.
+      generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 32768 },
     }),
   });
-  if (res.status === 429 || res.status === 503) throw new AiRateLimit(`Gemini ${res.status}`);
+  if (res.status === 429 || res.status === 503 || res.status === 500) throw new AiRateLimit(`Gemini ${res.status}: ${(await res.text()).slice(0, 200)}`);
   if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`);
-  const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
-  return JSON.parse(text.replace(/^```(json)?\s*|\s*```$/g, ""));
+  const data = (await res.json()) as {
+    candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+    promptFeedback?: { blockReason?: string };
+  };
+  if (data.promptFeedback?.blockReason) throw new Error(`Gemini blocked the prompt (${data.promptFeedback.blockReason})`);
+  const cand = data.candidates?.[0];
+  const text = cand?.content?.parts?.filter((p) => !p.thought).map((p) => p.text ?? "").join("") ?? "";
+  if (!text) throw new Error(`Gemini returned no text (finishReason ${cand?.finishReason ?? "none"})`);
+  try {
+    return parseJsonLoose(text);
+  } catch {
+    throw new Error(`Gemini answer was not valid JSON (finishReason ${cand?.finishReason ?? "?"}, ${text.length} chars)`);
+  }
+}
+
+/** Parse JSON even when the model wraps it in a code fence or adds a sentence around it. */
+export function parseJsonLoose(text: string): unknown {
+  const t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  try {
+    return JSON.parse(t);
+  } catch {
+    const a = t.indexOf("{"), b = t.lastIndexOf("}");
+    if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1));
+    throw new Error("no JSON object found");
+  }
+}
+
+/** Tiny request to confirm the configured AI key and model work. Used by /api/health. */
+export async function pingAi(env: Env): Promise<string> {
+  const provider = (env.AI_PROVIDER || "gemini").toLowerCase();
+  if (provider === "gemini") {
+    if (!env.GEMINI_API_KEY) return "GEMINI_API_KEY secret is not set";
+    const model = env.GEMINI_MODEL || "gemini-flash-latest";
+    const res = await fetch(`${env.GEMINI_API_URL || "https://generativelanguage.googleapis.com"}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Reply with the word ok." }] }], generationConfig: { maxOutputTokens: 256 } }),
+    });
+    return res.ok ? "ok" : `Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`;
+  }
+  if (provider === "claude") {
+    if (!env.ANTHROPIC_API_KEY) return "ANTHROPIC_API_KEY secret is not set";
+    try {
+      const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+      await client.models.retrieve(env.CLAUDE_MODEL || "claude-opus-5-5");
+      return "ok";
+    } catch (e) {
+      return `Claude: ${String(e).slice(0, 300)}`;
+    }
+  }
+  return "AI is off (AI_PROVIDER=none)";
 }
 
 async function claude(env: Env, prompt: string): Promise<unknown> {
@@ -173,7 +222,7 @@ async function claude(env: Env, prompt: string): Promise<unknown> {
     });
     if (msg.stop_reason === "refusal") return null;
     const text = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-    return JSON.parse(text);
+    return parseJsonLoose(text);
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError || e instanceof Anthropic.InternalServerError) throw new AiRateLimit(String(e));
     throw e;

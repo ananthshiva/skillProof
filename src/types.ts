@@ -166,6 +166,7 @@ export interface RepoReport {
   questions: string[];
   unbackedClaims: string[];
   aiDropped: number; // AI claims removed because their evidence did not check out
+  aiError: string | null; // why the AI review did not run, if it didn't
   portfolio: Portfolio | null;
 }
 
